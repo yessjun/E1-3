@@ -234,6 +234,7 @@ def evaluate_case(key, case, filters):
     """패턴 하나를 판정한다. 스키마 문제는 예외 대신 FAIL 사유로 돌려준다."""
     result = {
         "key": key,
+        "pattern": None,
         "scores": None,
         "verdict": None,
         "expected": None,
@@ -256,6 +257,7 @@ def evaluate_case(key, case, filters):
         return result
 
     filter_set = filters[size_key]
+    result["pattern"] = pattern
     score_cross = mac(pattern, filter_set[CROSS])
     score_x = mac(pattern, filter_set[X])
     verdict = decide(score_cross, score_x, CROSS, X)
@@ -314,11 +316,21 @@ def run_mode2():
     print()
     print("[2] 패턴 분석 (라벨 정규화 적용)")
     results = []
+    samples = {}
     for key, case in data["patterns"].items():
         result = evaluate_case(key, case, filters)
         results.append(result)
         print_case(result)
-    return results
+        if result["pattern"] is not None:
+            samples.setdefault(result["pattern"].size, result["pattern"])
+
+    print()
+    print("[3] 성능 분석 (평균/10회)")
+    rows = [(3, measure(mac, generate_pattern(3, X), generate_pattern(3, CROSS)))]
+    for size in sorted(samples):
+        filter_set = filters["size_%d" % size]
+        rows.append((size, measure(mac, samples[size], filter_set[CROSS])))
+    print_perf_table(rows)
 
 
 def main():
