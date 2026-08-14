@@ -306,7 +306,7 @@ def evaluate_case(key, case, filters):
 def print_case(result):
     print("--- %s ---" % result["key"])
     if result["scores"] is None:
-        print("FAIL (%s)" % result["reason"])
+        print("FAIL: %s" % result["reason"])
         return
     score_cross, score_x = result["scores"]
     print("Cross 점수:", score_cross)
