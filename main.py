@@ -1,3 +1,4 @@
+import json
 import os
 import time
 
@@ -175,6 +176,134 @@ def run_mode1():
     print_perf_table([(size, measure(mac, pattern, filter_a))])
 
 
+def load_data(path):
+    """data.json을 읽고 최소 구조를 검증한다."""
+    with open(path, encoding="utf-8") as data_file:
+        data = json.load(data_file)
+    if not isinstance(data, dict):
+        raise ValueError("최상위가 객체가 아닙니다.")
+    for key in ("filters", "patterns"):
+        if not isinstance(data.get(key), dict):
+            raise ValueError("'%s' 항목이 없거나 객체가 아닙니다." % key)
+    return data
+
+
+def size_of_key(key):
+    """size_5, size_5_1 같은 키에서 크기 N을 뽑는다."""
+    parts = key.split("_")
+    if len(parts) < 2 or parts[0] != "size" or not parts[1].isdigit():
+        raise ValueError("키 형식이 size_N 또는 size_N_idx가 아닙니다.")
+    return int(parts[1])
+
+
+def load_filter_set(size_key, raw):
+    """한 크기의 필터 두 개를 표준 라벨을 키로 하는 사전으로 만든다."""
+    size = size_of_key(size_key)
+    if not isinstance(raw, dict):
+        raise ValueError("필터 항목이 객체가 아닙니다.")
+    filter_set = {}
+    for raw_label, rows in raw.items():
+        label = normalize_label(raw_label)
+        if label is None:
+            raise ValueError("알 수 없는 필터 키입니다 (%s)." % raw_label)
+        filter_set[label] = Matrix.from_rows(rows, size)
+    for label in (CROSS, X):
+        if label not in filter_set:
+            raise ValueError("%s 필터가 없습니다." % label)
+    return filter_set
+
+
+def evaluate_case(key, case, filters):
+    """패턴 하나를 판정한다. 스키마 문제는 예외 대신 FAIL 사유로 돌려준다."""
+    result = {
+        "key": key,
+        "scores": None,
+        "verdict": None,
+        "expected": None,
+        "passed": False,
+        "reason": "",
+    }
+    try:
+        size = size_of_key(key)
+        if not isinstance(case, dict):
+            raise ValueError("패턴 항목이 객체가 아닙니다.")
+        size_key = "size_%d" % size
+        if size_key not in filters:
+            raise ValueError("%s 필터가 없습니다." % size_key)
+        pattern = Matrix.from_rows(case.get("input"), size)
+        expected = normalize_label(case.get("expected"))
+        if expected is None:
+            raise ValueError("expected 값을 표준 라벨로 바꿀 수 없습니다 (%r)." % case.get("expected"))
+    except (ValueError, TypeError) as error:
+        result["reason"] = str(error)
+        return result
+
+    filter_set = filters[size_key]
+    score_cross = mac(pattern, filter_set[CROSS])
+    score_x = mac(pattern, filter_set[X])
+    verdict = decide(score_cross, score_x, CROSS, X)
+
+    result["scores"] = (score_cross, score_x)
+    result["verdict"] = verdict if verdict is not None else "UNDECIDED"
+    result["expected"] = expected
+    result["passed"] = verdict == expected
+    if verdict is None:
+        result["reason"] = "두 점수 차이가 %g 미만이라 동점으로 처리" % EPSILON
+    elif not result["passed"]:
+        result["reason"] = "판정 %s, expected %s" % (verdict, expected)
+    return result
+
+
+def print_case(result):
+    print("--- %s ---" % result["key"])
+    if result["scores"] is None:
+        print("FAIL (%s)" % result["reason"])
+        return
+    score_cross, score_x = result["scores"]
+    print("Cross 점수:", score_cross)
+    print("X 점수:", score_x)
+    line = "판정: %s | expected: %s | %s" % (
+        result["verdict"],
+        result["expected"],
+        "PASS" if result["passed"] else "FAIL",
+    )
+    if not result["passed"] and result["verdict"] == "UNDECIDED":
+        line += " (동점 규칙)"
+    print(line)
+
+
+def run_mode2():
+    """data.json의 필터와 패턴을 불러 일괄 판정한다."""
+    print()
+    print("[1] 필터 로드")
+    try:
+        data = load_data(DATA_FILE)
+    except json.JSONDecodeError as error:
+        print("data.json의 JSON 형식이 올바르지 않습니다: %s" % error)
+        return
+    except (OSError, ValueError) as error:
+        print("data.json을 읽을 수 없습니다: %s" % error)
+        return
+
+    filters = {}
+    for size_key, raw in data["filters"].items():
+        try:
+            filters[size_key] = load_filter_set(size_key, raw)
+        except (ValueError, TypeError) as error:
+            print("%-8s 필터 로드 실패: %s" % (size_key, error))
+            continue
+        print("%-8s 필터 로드 완료 (%s, %s)" % (size_key, CROSS, X))
+
+    print()
+    print("[2] 패턴 분석 (라벨 정규화 적용)")
+    results = []
+    for key, case in data["patterns"].items():
+        result = evaluate_case(key, case, filters)
+        results.append(result)
+        print_case(result)
+    return results
+
+
 def main():
     print("=== Mini NPU Simulator ===")
     while True:
@@ -185,6 +314,9 @@ def main():
         choice = input("선택: ").strip()
         if choice == "1":
             run_mode1()
+            return
+        if choice == "2":
+            run_mode2()
             return
         print("1 또는 2를 입력하세요.")
 
