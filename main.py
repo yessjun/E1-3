@@ -106,6 +106,23 @@ def print_perf_table(rows):
         )
 
 
+def generate_pattern(size, kind):
+    """크기 N의 십자가 또는 X 패턴을 만든다."""
+    label = normalize_label(kind)
+    if label is None:
+        raise ValueError("Cross 또는 X만 생성할 수 있습니다 (%r)." % kind)
+    rows = [[0.0] * size for _ in range(size)]
+    middle = size // 2
+    for i in range(size):
+        if label == CROSS:
+            rows[middle][i] = 1.0
+            rows[i][middle] = 1.0
+        else:
+            rows[i][i] = 1.0
+            rows[i][size - 1 - i] = 1.0
+    return Matrix(rows)
+
+
 def read_row(size):
     """한 줄을 읽어 size개의 실수 리스트로 바꾼다."""
     line = input()
