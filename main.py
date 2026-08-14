@@ -67,6 +67,14 @@ def mac(pattern, filt):
     return score
 
 
+def mac_flat(pattern, filt):
+    """1차원으로 펼친 패턴과 필터의 MAC 연산."""
+    score = 0.0
+    for i in range(len(pattern)):
+        score += pattern[i] * filt[i]
+    return score
+
+
 def decide(score_a, score_b, label_a, label_b):
     """두 점수를 허용오차 기준으로 비교해 이긴 쪽 라벨을 돌려준다.
 
@@ -123,9 +131,27 @@ def generate_pattern(size, kind):
     return Matrix(rows)
 
 
-def read_row(size):
-    """한 줄을 읽어 size개의 실수 리스트로 바꾼다."""
-    line = input()
+def print_compare_table(rows):
+    """2차원 접근과 1차원 접근의 평균 시간을 나란히 출력한다."""
+    print(
+        cell("크기", 10)
+        + cell("2차원(ms)", 14, True)
+        + cell("1차원(ms)", 14, True)
+        + cell("감소율", 10, True)
+    )
+    print("-" * 48)
+    for size, ms_2d, ms_1d in rows:
+        rate = (ms_2d - ms_1d) / ms_2d * 100 if ms_2d else 0.0
+        print(
+            cell("%dx%d" % (size, size), 10)
+            + cell("%.4f" % ms_2d, 14, True)
+            + cell("%.4f" % ms_1d, 14, True)
+            + cell("%.1f%%" % rate, 10, True)
+        )
+
+
+def parse_row(line, size):
+    """입력 한 줄을 size개의 실수 리스트로 바꾼다."""
     parts = line.split()
     if len(parts) != size:
         raise ValueError(
@@ -145,8 +171,11 @@ def read_matrix(title, size):
     print("%s (%d줄 입력, 공백 구분)" % (title, size))
     rows = []
     while len(rows) < size:
+        line = input()
+        if not rows and normalize_label(line) is not None:
+            return generate_pattern(size, line)
         try:
-            rows.append(read_row(size))
+            rows.append(parse_row(line, size))
         except ValueError as error:
             print(error)
     return Matrix.from_rows(rows, size)
@@ -163,6 +192,7 @@ def run_mode1():
     size = 3
     print()
     print("[1] 필터 입력")
+    print("cross 또는 x 만 입력하면 해당 패턴을 자동으로 만듭니다.")
     filter_a = read_matrix("필터 A", size)
     print()
     filter_b = read_matrix("필터 B", size)
@@ -324,13 +354,23 @@ def run_mode2():
         if result["pattern"] is not None:
             samples.setdefault(result["pattern"].size, result["pattern"])
 
+    pairs = [(3, generate_pattern(3, X), generate_pattern(3, CROSS))]
+    for size in sorted(samples):
+        pairs.append((size, samples[size], filters["size_%d" % size][CROSS]))
+
+    rows = []
+    for size, pattern, filt in pairs:
+        ms_2d = measure(mac, pattern, filt)
+        ms_1d = measure(mac_flat, pattern.to_flat(), filt.to_flat())
+        rows.append((size, ms_2d, ms_1d))
+
     print()
     print("[3] 성능 분석 (평균/10회)")
-    rows = [(3, measure(mac, generate_pattern(3, X), generate_pattern(3, CROSS)))]
-    for size in sorted(samples):
-        filter_set = filters["size_%d" % size]
-        rows.append((size, measure(mac, samples[size], filter_set[CROSS])))
-    print_perf_table(rows)
+    print_perf_table([(size, ms_2d) for size, ms_2d, _ in rows])
+
+    print()
+    print("2차원 접근과 1차원 접근 비교 (같은 입력, 같은 10회)")
+    print_compare_table(rows)
 
     failed = [result for result in results if not result["passed"]]
     print()
