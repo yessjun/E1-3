@@ -95,23 +95,12 @@ def measure(fn, pattern, filt, repeat=10):
     return elapsed / repeat * 1000
 
 
-def cell(text, width, right=False):
-    """한글이 두 칸을 차지하는 것을 감안해 폭을 맞춘다."""
-    used = sum(2 if ord(ch) >= 0x1100 else 1 for ch in text)
-    padding = " " * max(0, width - used)
-    return padding + text if right else text + padding
-
-
 def print_perf_table(rows):
     """크기, 평균 시간(ms), 연산 횟수(N^2) 표를 출력한다."""
-    print(cell("크기", 10) + cell("평균 시간(ms)", 16, True) + cell("연산 횟수", 12, True))
-    print("-" * 38)
+    print("크기        평균 시간(ms)  연산 횟수")
+    print("-" * 36)
     for size, avg_ms in rows:
-        print(
-            cell("%dx%d" % (size, size), 10)
-            + cell("%.4f" % avg_ms, 16, True)
-            + cell(str(size * size), 12, True)
-        )
+        print("%-10s%15.4f%11d" % ("%dx%d" % (size, size), avg_ms, size * size))
 
 
 def generate_pattern(size, kind):
@@ -133,21 +122,11 @@ def generate_pattern(size, kind):
 
 def print_compare_table(rows):
     """2차원 접근과 1차원 접근의 평균 시간을 나란히 출력한다."""
-    print(
-        cell("크기", 10)
-        + cell("2차원(ms)", 14, True)
-        + cell("1차원(ms)", 14, True)
-        + cell("감소율", 10, True)
-    )
-    print("-" * 48)
+    print("크기          2차원(ms)    1차원(ms)   감소율")
+    print("-" * 45)
     for size, ms_2d, ms_1d in rows:
         rate = (ms_2d - ms_1d) / ms_2d * 100 if ms_2d else 0.0
-        print(
-            cell("%dx%d" % (size, size), 10)
-            + cell("%.4f" % ms_2d, 14, True)
-            + cell("%.4f" % ms_1d, 14, True)
-            + cell("%.1f%%" % rate, 10, True)
-        )
+        print("%-10s%13.4f%13.4f%8.1f%%" % ("%dx%d" % (size, size), ms_2d, ms_1d, rate))
 
 
 def parse_row(line, size):
