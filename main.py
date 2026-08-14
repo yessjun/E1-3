@@ -332,6 +332,18 @@ def run_mode2():
         rows.append((size, measure(mac, samples[size], filter_set[CROSS])))
     print_perf_table(rows)
 
+    failed = [result for result in results if not result["passed"]]
+    print()
+    print("[4] 결과 요약")
+    print("총 테스트: %d개" % len(results))
+    print("통과: %d개" % (len(results) - len(failed)))
+    print("실패: %d개" % len(failed))
+    if failed:
+        print()
+        print("실패 케이스:")
+        for result in failed:
+            print("- %s: %s" % (result["key"], result["reason"]))
+
 
 def main():
     print("=== Mini NPU Simulator ===")
