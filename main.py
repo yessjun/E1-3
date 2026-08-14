@@ -3,6 +3,20 @@ import os
 EPSILON = 1e-9
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
 
+CROSS = "Cross"
+X = "X"
+LABEL_ALIASES = {"+": CROSS, "cross": CROSS, "x": X}
+
+
+def normalize_label(raw):
+    """expected 값과 filter 키를 표준 라벨(Cross, X)로 바꾼다.
+
+    표준 라벨로 바꿀 수 없으면 None을 돌려준다.
+    """
+    if not isinstance(raw, str):
+        return None
+    return LABEL_ALIASES.get(raw.strip().lower())
+
 
 class Matrix:
     """n x n 크기의 패턴 또는 필터."""
@@ -49,3 +63,13 @@ def mac(pattern, filt):
         for c in range(pattern.size):
             score += pattern.get(r, c) * filt.get(r, c)
     return score
+
+
+def decide(score_a, score_b, label_a, label_b):
+    """두 점수를 허용오차 기준으로 비교해 이긴 쪽 라벨을 돌려준다.
+
+    차이가 허용오차보다 작으면 동점으로 보고 None을 돌려준다.
+    """
+    if abs(score_a - score_b) < EPSILON:
+        return None
+    return label_a if score_a > score_b else label_b
